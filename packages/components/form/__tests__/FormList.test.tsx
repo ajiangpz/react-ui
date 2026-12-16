@@ -73,12 +73,12 @@ describe("FormList field keys", () => {
 
     await click("rows", "add");
     expect(keys("rows")).toBe("3,1,2");
-    await click("rows", "move");
-    expect(keys("rows")).toBe("1,3,2");
     await click("rows", "remove");
-    expect(keys("rows")).toBe("3,2");
+    expect(keys("rows")).toBe("1,2");
     await click("rows", "add");
-    expect(keys("rows")).toBe("4,3,2");
+    expect(keys("rows")).toBe("4,1,2");
+    await click("rows", "move");
+    expect(keys("rows")).toBe("1,4,2");
   });
 
   it("allocates fresh keys for reset, external updates and additions after clearing", async () => {
