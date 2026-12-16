@@ -1,27 +1,34 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Existing Dependabot PR number to verify and merge
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: dependabot-auto-merge-${{ github.event.workflow_run.head_sha || inputs.pr_number || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   merge:
     if: >-
       github.repository == 'ajiangpz/react-ui' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'dependabot/') &&
-      !github.event.pull_request.draft
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')))
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 5
     outputs:
       merged: ${{ steps.squash.outputs.merged }}
       deploy: ${{ steps.squash.outputs.deploy }}
@@ -30,57 +37,107 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # Never check out or execute code from the PR in this privileged workflow.
-      - name: Verify Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@d7267f607e9d3fb96fc2fbe83e0af444713e90b7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Wait for all CI checks for this exact commit
-        if: >-
-          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
-          steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        id: ci
+      # Privileged workflow: never check out PR code or download PR artifacts.
+      - name: Verify signed Dependabot metadata and all CI jobs
+        id: verify
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+          TRIGGER_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          TRIGGER_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          DISPATCH_PR: ${{ inputs.pr_number }}
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 60); do
-            current=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid,state,isDraft)
-            if ! jq -e --arg sha "$HEAD_SHA" '.headRefOid == $sha and .state == "OPEN" and .isDraft == false' <<< "$current" >/dev/null; then
-              echo "PR state or head changed; leaving it for the next workflow."
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml" --jq .id)
+            trigger=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$TRIGGER_RUN_ID")
+            if ! jq -e --arg sha "$TRIGGER_HEAD_SHA" --argjson id "$workflow_id" '.workflow_id == $id and .head_sha == $sha and .event == "pull_request" and .status == "completed" and .conclusion == "success"' <<< "$trigger" >/dev/null; then
+              echo "Not a successful run of the intended CI workflow."
               exit 0
             fi
-            run=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f event=pull_request -f head_sha="$HEAD_SHA" -F per_page=1 --jq '.workflow_runs[0] // empty')
-            if [[ -n "$run" ]] && [[ "$(jq -r '.status' <<< "$run")" == "completed" ]]; then
-              if [[ "$(jq -r '.conclusion' <<< "$run")" != "success" ]]; then
-                echo "CI did not succeed; manual review required."
-                exit 0
-              fi
-              run_id=$(jq -r '.id' <<< "$run")
-              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100")
-              if jq -e '["lint","unit-test","type-check","build","package-consumer"] as $required | [.jobs[] | select(.status == "completed" and .conclusion == "success") | .name] as $passed | ($required - $passed | length) == 0' <<< "$jobs" >/dev/null; then
-                echo "passed=true" >> "$GITHUB_OUTPUT"
-              else
-                echo "At least one of the five CI jobs is missing or did not pass."
-              fi
-              exit 0
-            fi
-            sleep 20
-          done
-          echo "CI did not complete in time; leaving the PR open."
+            prs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f base=main -f head="${GITHUB_REPOSITORY%%/*}:$TRIGGER_HEAD_BRANCH" -F per_page=100)
+            pr_number=$(jq -r --arg sha "$TRIGGER_HEAD_SHA" '[.[] | select(.head.sha == $sha)] | if length == 1 then .[0].number else empty end' <<< "$prs")
+          else
+            pr_number="$DISPATCH_PR"
+          fi
+          if [[ ! "$pr_number" =~ ^[1-9][0-9]*$ ]]; then
+            echo "No unique eligible PR."
+            exit 0
+          fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number")
+          if ! jq -e --arg repo "$GITHUB_REPOSITORY" '.state == "open" and .draft == false and .user.login == "dependabot[bot]" and .head.repo.full_name == $repo and (.head.ref | startswith("dependabot/")) and .base.ref == "main" and .commits == 1' <<< "$pr" >/dev/null; then
+            echo "Not an open, unmodified same-repository Dependabot PR to main."
+            exit 0
+          fi
+          head_sha=$(jq -r '.head.sha' <<< "$pr")
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" && "$head_sha" != "$TRIGGER_HEAD_SHA" ]]; then
+            echo "PR head changed; wait for its next CI run."
+            exit 0
+          fi
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head_sha")
+          if ! jq -e --arg sha "$head_sha" '.sha == $sha and .author.login == "dependabot[bot]" and .commit.verification.verified == true and .commit.verification.reason == "valid"' <<< "$commit" >/dev/null; then
+            echo "Dependabot commit identity or signature could not be verified."
+            exit 0
+          fi
+          # Dependabot embeds update types in the verified commit message.
+          # Treat it as data, not executable code; unknown or major updates fail closed.
+          metadata=$(mktemp)
+          trap 'rm -f "$metadata"' EXIT
+          jq -r '.commit.message' <<< "$commit" > "$metadata"
+          if ! python3 - "$metadata" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          message = pathlib.Path(sys.argv[1]).read_text()
+          blocks = re.findall(r"(?m)^---\nupdated-dependencies:\n([\s\S]*?)^\.\.\.$", message)
+          if len(blocks) != 1:
+              sys.exit(1)
+          records = []
+          for line in blocks[0].splitlines():
+              if line.startswith("- dependency-name: "):
+                  records.append({"dependency-name": line[len("- dependency-name: "):]})
+              else:
+                  item = re.fullmatch(r"  (dependency-version|dependency-type|update-type|dependency-group): (.+)", line)
+                  if not records or not item or item[1] in records[-1]:
+                      sys.exit(1)
+                  records[-1][item[1]] = item[2]
+          required = {"dependency-name", "dependency-version", "dependency-type", "update-type"}
+          safe = {"version-update:semver-patch", "version-update:semver-minor"}
+          if not records or any(not required.issubset(r) or r["update-type"] not in safe for r in records):
+              sys.exit(1)
+          PY
+          then
+            echo "Major or unrecognized dependency update; manual review required."
+            exit 0
+          fi
+          run=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f event=pull_request -f head_sha="$head_sha" -F per_page=1 --jq '.workflow_runs[0] // empty')
+          if [[ -z "$run" ]] || ! jq -e --arg sha "$head_sha" '.head_sha == $sha and .status == "completed" and .conclusion == "success"' <<< "$run" >/dev/null; then
+            echo "Latest CI has not passed for this exact commit."
+            exit 0
+          fi
+          run_id=$(jq -r '.id' <<< "$run")
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" && "$run_id" != "$TRIGGER_RUN_ID" ]]; then
+            echo "A newer CI run exists; leaving the PR open."
+            exit 0
+          fi
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100")
+          if ! jq -e '["lint","unit-test","type-check","build","package-consumer"] as $required | [.jobs[] | select(.status == "completed" and .conclusion == "success") | .name] as $passed | ($required - $passed | length) == 0' <<< "$jobs" >/dev/null; then
+            echo "At least one of the five CI jobs is missing or did not pass."
+            exit 0
+          fi
+          echo "pr_number=$pr_number" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "passed=true" >> "$GITHUB_OUTPUT"
 
       - name: Squash merge verified update
         id: squash
-        if: steps.ci.outputs.passed == 'true'
+        if: steps.verify.outputs.passed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ steps.verify.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.verify.outputs.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
