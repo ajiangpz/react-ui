@@ -22,6 +22,9 @@ jobs:
       !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      merged: ${{ steps.squash.outputs.merged }}
+      deploy: ${{ steps.squash.outputs.deploy }}
     permissions:
       actions: read
       contents: write
@@ -72,9 +75,40 @@ jobs:
           echo "CI did not complete in time; leaving the PR open."
 
       - name: Squash merge verified update
+        id: squash
         if: steps.ci.outputs.passed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -Eq '^(packages/(tendaui-site|theme-generator|components|tendaui-icons|tendaui-react|utils)/|config/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|vite\.config\.mts$|rollup\.config\.mjs$|\.github/workflows/deploy-site\.yml$)' <<< "$files"; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"
+          if [[ "$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state)" == "MERGED" ]]; then
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  post-merge:
+    needs: merge
+    if: needs.merge.outputs.merged == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # Pushes made with GITHUB_TOKEN do not trigger normal push workflows.
+      - name: Dispatch main branch CI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: Dispatch Pages deployment for relevant changed paths
+        if: needs.merge.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run deploy-site.yml --repo "$GITHUB_REPOSITORY" --ref main
