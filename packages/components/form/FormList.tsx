@@ -7,8 +7,6 @@ import { HOOK_MARK } from "./hooks/useForm";
 import type { FormListField, FormListFieldOperation, TdFormListProps } from "./type";
 import { calcFieldValue } from "./utils";
 
-let key = 0;
-
 const FormList: React.FC<TdFormListProps> = (props) => {
   const {
     formMapRef,
@@ -21,11 +19,13 @@ const FormList: React.FC<TdFormListProps> = (props) => {
 
   const initialData = props.initialData || get(initialDataFromForm, name) || [];
 
+  // Field keys only need to be unique within this list and must survive reordering.
+  const nextKeyRef = useRef(initialData.length);
   const [formListValue, setFormListValue] = useState(initialData);
   const [fields, setFields] = useState<Array<FormListField>>(() =>
     initialData.map((data, index) => ({
       data: { ...data },
-      key: (key += 1),
+      key: index + 1,
       name: index,
       isListField: true
     }))
@@ -52,7 +52,7 @@ const FormList: React.FC<TdFormListProps> = (props) => {
       const cloneFields = [...fields];
       const index = insertIndex ?? cloneFields.length;
       cloneFields.splice(index, 0, {
-        key: (key += 1),
+        key: ++nextKeyRef.current,
         name: index,
         isListField: true
       });
@@ -106,7 +106,7 @@ const FormList: React.FC<TdFormListProps> = (props) => {
   function setListFields(fieldData: unknown[], callback: (...args: unknown[]) => unknown, originData: unknown) {
     setFields(
       fieldData.map((_, index) => ({
-        key: (key += 1),
+        key: ++nextKeyRef.current,
         name: index,
         isListField: true
       }))
@@ -238,7 +238,7 @@ const FormList: React.FC<TdFormListProps> = (props) => {
 
           const newFields = initialData.map((data, index) => ({
             data: { ...data },
-            key: (key += 1),
+            key: ++nextKeyRef.current,
             name: index,
             isListField: true
           }));
