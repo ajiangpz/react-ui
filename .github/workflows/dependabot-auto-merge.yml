@@ -1,0 +1,80 @@
+name: Dependabot auto-merge
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merge:
+    if: >-
+      github.repository == 'ajiangpz/react-ui' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'dependabot/') &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      # Never check out or execute code from the PR in this privileged workflow.
+      - name: Verify Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@d7267f607e9d3fb96fc2fbe83e0af444713e90b7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Wait for all CI checks for this exact commit
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        id: ci
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            current=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid,state,isDraft)
+            if ! jq -e --arg sha "$HEAD_SHA" '.headRefOid == $sha and .state == "OPEN" and .isDraft == false' <<< "$current" >/dev/null; then
+              echo "PR state or head changed; leaving it for the next workflow."
+              exit 0
+            fi
+            run=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f event=pull_request -f head_sha="$HEAD_SHA" -F per_page=1 --jq '.workflow_runs[0] // empty')
+            if [[ -n "$run" ]] && [[ "$(jq -r '.status' <<< "$run")" == "completed" ]]; then
+              if [[ "$(jq -r '.conclusion' <<< "$run")" != "success" ]]; then
+                echo "CI did not succeed; manual review required."
+                exit 0
+              fi
+              run_id=$(jq -r '.id' <<< "$run")
+              jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100")
+              if jq -e '["lint","unit-test","type-check","build","package-consumer"] as $required | [.jobs[] | select(.status == "completed" and .conclusion == "success") | .name] as $passed | ($required - $passed | length) == 0' <<< "$jobs" >/dev/null; then
+                echo "passed=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "At least one of the five CI jobs is missing or did not pass."
+              fi
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "CI did not complete in time; leaving the PR open."
+
+      - name: Squash merge verified update
+        if: steps.ci.outputs.passed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$HEAD_SHA"
