@@ -73,7 +73,7 @@ const Dialog = forwardRef<DialogInstance, DialogProps>((originalProps, ref) => {
   const dialogAttach = useAttach("dialog", attach);
 
   useLockStyle({ preventScrollThrough, visible, mode, showInAttachedElement });
-  useDialogEsc(visible, wrapRef);
+  useDialogEsc(visible, wrapRef, mode === "modal");
   useDialogPosition(visible, dialogCardRef);
   useDialogDrag({
     dialogCardRef,
