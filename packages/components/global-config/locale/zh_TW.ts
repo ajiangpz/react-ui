@@ -42,6 +42,7 @@ export default {
     placeholder: "選擇時間"
   },
   dialog: {
+    close: "關閉",
     confirm: "確認",
     cancel: "取消"
   },

@@ -43,6 +43,7 @@ export default {
     placeholder: "الرجاء التحديد"
   },
   dialog: {
+    close: "إغلاق",
     confirm: "نعم",
     cancel: "يلغي"
   },

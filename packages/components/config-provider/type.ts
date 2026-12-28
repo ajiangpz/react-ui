@@ -436,6 +436,8 @@ export interface DescriptionsConfig {
 }
 
 export interface DialogConfig {
+  /** 默认关闭按钮的无障碍名称 */
+  close?: string;
   /**
    * 取消按钮风格
    */

@@ -139,6 +139,11 @@ const Dialog = forwardRef<DialogInstance, DialogProps>((originalProps, ref) => {
     } else if (e.key === "Enter" || e.key === "NumpadEnter") {
       // 回车键触发点击确认事件
       e.stopPropagation();
+      // Enter on an interactive child has its own native activation. Let
+      // cancel/confirm/custom buttons fire their click exactly once.
+      const target = e.target as Element;
+      if (e.defaultPrevented || e.nativeEvent.isComposing ||
+        target.closest("button, [role=button], a[href], textarea, select, [contenteditable=true], input[type=button], input[type=submit], input[type=reset]")) return;
       if (confirmOnEnter) {
         onConfirm?.({ e });
       }

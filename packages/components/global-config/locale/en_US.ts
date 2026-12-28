@@ -42,6 +42,7 @@ export default {
     placeholder: "please select"
   },
   dialog: {
+    close: "Close",
     confirm: "Confirm",
     cancel: "Cancel"
   },
