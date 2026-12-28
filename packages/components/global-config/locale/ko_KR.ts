@@ -42,6 +42,7 @@ export default {
     placeholder: "선발 기간"
   },
   dialog: {
+    close: "닫기",
     confirm: "확인하다",
     cancel: "취소"
   },
