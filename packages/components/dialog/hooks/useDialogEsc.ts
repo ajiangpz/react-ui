@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { getOwnedPopupFocusRoots } from "../../utils/popupFocus";
 
 type FocusEntry = {
   node: HTMLElement;
@@ -23,10 +24,33 @@ function tryFocus(node: HTMLElement | null, doc: Document): boolean {
 
 const TAB_TARGETS = "a[href],button,input,select,textarea,[tabindex],[contenteditable=true],summary,iframe";
 
+function focusScopeElements(node: HTMLElement): HTMLElement[] {
+  const owned = getOwnedPopupFocusRoots(node);
+  if (!owned.length) return Array.from(node.querySelectorAll<HTMLElement>(TAB_TARGETS));
+
+  // Traverse each body portal immediately after its trigger subtree. A native
+  // DOM-order Tab across separate roots can otherwise land in an unrelated portal.
+  const candidates: HTMLElement[] = [];
+  const visited = new Set<Element>();
+  const visit = (element: Element) => {
+    if (visited.has(element)) return;
+    visited.add(element);
+    if (element !== node && element.matches(TAB_TARGETS)) candidates.push(element as HTMLElement);
+    Array.from(element.children).forEach(visit);
+    owned.filter(({ trigger }) => trigger === element).forEach(({ popup }) => visit(popup));
+  };
+  visit(node);
+  return candidates;
+}
+
+function containsInFocusScope(node: HTMLElement, target: HTMLElement): boolean {
+  return node.contains(target) || getOwnedPopupFocusRoots(node).some(({ popup }) => popup.contains(target));
+}
+
 function tabbableElements(node: HTMLElement, reverse: boolean): HTMLElement[] {
   const win = node.ownerDocument.defaultView;
   if (!win) return [];
-  const candidates = Array.from(node.querySelectorAll<HTMLElement>(TAB_TARGETS))
+  const candidates = focusScopeElements(node)
     .filter((element) => {
       if (element.tabIndex < 0 || element.matches(":disabled") || element.closest("[inert], [hidden]")) return false;
       if (element.matches("input[type=hidden]")) return false;
@@ -77,10 +101,13 @@ const useDialogEsc = (visible: boolean | undefined, dialog: RefObject<HTMLElemen
       const active = doc.activeElement as HTMLElement | null;
       const focusIndex = active ? tabbable.indexOf(active) : -1;
       const atBoundary = event.shiftKey ? focusIndex <= 0 : focusIndex === tabbable.length - 1 || focusIndex === -1;
-      if (tabbable.length && !atBoundary) return;
+      const hasPortaledTarget = tabbable.some((element) => !node.contains(element));
+      if (tabbable.length && !atBoundary && !hasPortaledTarget) return;
 
       event.preventDefault();
-      const target = event.shiftKey ? tabbable[tabbable.length - 1] : tabbable[0];
+      const target = event.shiftKey
+        ? tabbable[focusIndex <= 0 ? tabbable.length - 1 : focusIndex - 1]
+        : tabbable[focusIndex === tabbable.length - 1 ? 0 : focusIndex + 1];
       if (!tryFocus(target ?? null, doc)) tryFocus(node, doc);
     };
     doc.addEventListener("keydown", onTab);
@@ -96,7 +123,7 @@ const useDialogEsc = (visible: boolean | undefined, dialog: RefObject<HTMLElemen
       // If a parent closes before a nested dialog, keep the original external trigger.
       // Otherwise the child would attempt to focus an element in the removed parent.
       dialogStack.forEach((item) => {
-        if (item.returnFocus && node.contains(item.returnFocus)) {
+        if (item.returnFocus && containsInFocusScope(node, item.returnFocus)) {
           item.returnFocus = entry.returnFocus;
         }
       });
@@ -105,11 +132,11 @@ const useDialogEsc = (visible: boolean | undefined, dialog: RefObject<HTMLElemen
       if (!isTop) return;
       const active = focusedElement(doc);
       // Non-modal dialogs permit outside interaction; preserve deliberate outside focus.
-      if (active && !node.contains(active)) return;
+      if (active && !containsInFocusScope(node, active)) return;
 
       const previous = [...dialogStack].reverse().find((item) => item.node.ownerDocument === doc && item.node.isConnected);
       const target = entry.returnFocus;
-      if (target && !node.contains(target) && tryFocus(target, doc)) return;
+      if (target && !containsInFocusScope(node, target) && tryFocus(target, doc)) return;
       if (previous) tryFocus(previous.node, doc);
     };
   }, [visible, dialog]);
