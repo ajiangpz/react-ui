@@ -10,7 +10,7 @@ export default defineConfig({
     alias: {
       "@tendaui/components": path.resolve(rootDir, "./packages/components"),
       "@tendaui/components/*": path.resolve(rootDir, "./packages/components"),
-      "@tendaui/icons": path.resolve(rootDir, "./packages/tendaui-icons"),
+      "@tendaui/icons": path.resolve(rootDir, "./packages/tendaui-icons/src/index.ts"),
       "@tendaui/icons/*": path.resolve(rootDir, "./packages/tendaui-icons"),
       "@tendaui/utils": path.resolve(rootDir, "./packages/utils"),
       "@tendaui/utils/*": path.resolve(rootDir, "./packages/utils/*")
