@@ -42,6 +42,7 @@ export default {
     placeholder: "時間を選択する"
   },
   dialog: {
+    close: "閉じる",
     confirm: "確認事項",
     cancel: "キャンセルについて"
   },

@@ -42,6 +42,7 @@ export default {
     placeholder: "Seleziona ora"
   },
   dialog: {
+    close: "Chiudi",
     confirm: "OK",
     cancel: "Annulla"
   },
