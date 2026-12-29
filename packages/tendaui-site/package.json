@@ -14,7 +14,7 @@
     "@tendaui/theme-generator": "workspace:*",
     "gray-matter": "^4.0.3",
     "markdown-it": "^14.1.0",
-    "markdown-it-container": "^3.0.0",
+    "markdown-it-container": "^4.0.0",
     "prismjs": "^1.29.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
