@@ -6,12 +6,12 @@ const gulpBabel = require("gulp-babel");
 const gulpTS = require("gulp-typescript");
 const sass = require("gulp-sass")(require("sass"));
 const replace = require("gulp-replace");
-const del = require("del");
 const tsConfig = require("./tsconfig.json");
 const getBabelConfig = require("./getBabelConfig.js");
 
-gulp.task("cleanLib", function cleanLib() {
-  return del(["lib/**/*"]);
+gulp.task("cleanLib", async function cleanLib() {
+  const { deleteAsync } = await import("del");
+  return deleteAsync(["lib/**/*"]);
 });
 
 function compileTSX(isESM) {
