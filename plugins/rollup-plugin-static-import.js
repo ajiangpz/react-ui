@@ -33,13 +33,16 @@ const staticImport = (options) => {
 
   const self = {
     name: "static-import",
-    resolveId: (source, importer) => {
-      const id = makePathAbsolute(path.join(path.dirname(importer || "./"), source), projectRoot).replaceAll("\\", "/");
-      if (!filter(id)) {
-        return;
+    resolveId: {
+      order: "pre",
+      handler(source, importer) {
+        const id = path.resolve(projectRoot, path.dirname(importer || "./"), source).replaceAll("\\", "/");
+        if (!filter(id)) {
+          return;
+        }
+        // Keep the separately emitted stylesheet loader external before dependency resolution.
+        return { id, external: true };
       }
-      // mark import external if it matches filters
-      return { id, external: true };
     },
     buildStart() {
       // emit matching files and add them to watch list at the start of build
