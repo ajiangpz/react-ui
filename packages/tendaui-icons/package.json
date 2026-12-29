@@ -45,7 +45,7 @@
     "babel-loader": "^8.2.2",
     "camelcase": "6.2.0",
     "css-loader": "4.3.0",
-    "del": "^6.0.0",
+    "del": "^9.0.1",
     "eslint": "9.38.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-prettier": "5.5.7",
