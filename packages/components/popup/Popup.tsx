@@ -15,6 +15,8 @@ import classNames from "classnames";
 import { CSSTransition } from "react-transition-group";
 import { getCssVarsValue } from "../utils/style";
 import useConfig from "../hooks/useConfig";
+import useIsomorphicLayoutEffect from "../hooks/useLayoutEffect";
+import { registerPopupFocusRoot } from "../utils/popupFocus";
 
 export interface PopupProps extends TdPopupProps {
   // 是否触发展开收起动画，内部下拉式组件使用
@@ -136,6 +138,16 @@ const Popup = forwardRef<PopupRef, PopupProps>((originalProps, ref) => {
     delay,
     onVisibleChange: onVisibleChangeForTrigger
   });
+  // Let modal focus navigation include this visible body portal only when
+  // its actual trigger belongs to that modal (or another owned popup).
+  useIsomorphicLayoutEffect(() => {
+    if (!visible || !showOverlay || !popupElement) return;
+    return registerPopupFocusRoot(popupElement, () => {
+      const current = getRefDom(triggerRef) as HTMLElement | null;
+      return current?.isConnected && current.nodeType === 1 ? current : getTriggerDom() as HTMLElement | null;
+    });
+  }, [visible, showOverlay, popupElement, getTriggerDom]);
+
   // 传入popperjs 配置选项
   const popperOptions = props.popperOptions as Options;
   const { placement: _ignored, ...restPopperOptions } = popperOptions || {};

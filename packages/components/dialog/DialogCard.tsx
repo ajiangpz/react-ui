@@ -47,6 +47,7 @@ const DialogCard = forwardRef<HTMLDivElement, DialogCardProps>((props, ref) => {
   const [local, t] = useLocaleReceiver("dialog");
   const confirmText = t(local.confirm);
   const cancelText = t(local.cancel);
+  const closeText = t(local.close ?? "Close");
   const {
     theme,
     header,
@@ -88,10 +89,30 @@ const DialogCard = forwardRef<HTMLDivElement, DialogCardProps>((props, ref) => {
     }
 
     const closeIcon = () => (closeBtn === true ? <TdCloseIcon /> : closeBtn);
+    const builtInClose = closeBtn === true || isString(closeBtn);
+    // Preserve custom close nodes (which may already contain a button) and
+    // the existing click callback contract while adding default keyboard access.
+    const onCloseKeyDown = (e: React.KeyboardEvent<HTMLSpanElement>) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Enter" && !e.repeat) e.currentTarget.click();
+    };
+    const onCloseKeyUp = (e: React.KeyboardEvent<HTMLSpanElement>) => {
+      if (e.key !== " ") return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.click();
+    };
 
     return (
       <span
         className={`${componentCls}__close`}
+        role={builtInClose ? "button" : undefined}
+        tabIndex={builtInClose ? 0 : undefined}
+        aria-label={closeBtn === true ? closeText : undefined}
+        onKeyDown={builtInClose ? onCloseKeyDown : undefined}
+        onKeyUp={builtInClose ? onCloseKeyUp : undefined}
         style={{
           marginLeft: "auto"
         }}

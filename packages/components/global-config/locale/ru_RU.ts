@@ -42,6 +42,7 @@ export default {
     placeholder: "Выберите время"
   },
   dialog: {
+    close: "Закрыть",
     confirm: "Подтвердить",
     cancel: "Отмена"
   },
