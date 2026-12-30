@@ -68,6 +68,10 @@ for (const dir of packageDirs) {
     assert(files.has("package/es/button/style/css.js"), "React tarball is missing the component CSS loader");
     const styleEntry = spawnSync("tar", ["-xOf", archive, "package/es/button/style/index.js"], { encoding: "utf8" });
     assert.match(styleEntry.stdout, /import\s+["']\.\//, "Public style entry must import its stylesheet");
+    assert(files.has("package/es/style/index.css"), "React tarball is missing the global stylesheet");
+    const globalCssEntry = spawnSync("tar", ["-xOf", archive, "package/es/style/css.js"], { encoding: "utf8" });
+    assert.equal(globalCssEntry.status, 0, globalCssEntry.stderr);
+    assert(globalCssEntry.stdout.includes('import "./index.css";'), "Global CSS entry must import its sibling index.css");
   }
   for (const [name, version] of Object.entries(manifest.dependencies || {})) {
     assert(!version.startsWith("workspace:"), `${manifest.name}: unresolved workspace dependency ${name}`);
