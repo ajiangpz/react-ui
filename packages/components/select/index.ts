@@ -5,5 +5,5 @@ import "./style/index.js";
 export type { SelectProps } from "./Select";
 export * from "./type";
 
-export const Select = _Select as typeof import("./Select").default;
+export const Select = _Select;
 export default Select;
