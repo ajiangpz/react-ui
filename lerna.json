@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/lerna/schemas/lerna-schema.json",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "npmClient": "pnpm",
   "command": {
     "publish": {
@@ -18,10 +18,7 @@
       "bump": "from-package"
     },
     "version": {
-      "allowBranch": [
-        "main",
-        "master"
-      ]
+      "allowBranch": ["main", "master"]
     },
     "run": {
       "npmClient": "pnpm"
@@ -31,9 +28,7 @@
       "hoist": false
     }
   },
-  "packages": [
-    "packages/*"
-  ],
+  "packages": ["packages/*"],
   "ignoreChanges": [
     "**/*.md",
     "**/*.test.ts",
