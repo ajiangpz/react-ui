@@ -1,42 +1,34 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect } from "react";
 import { get, isUndefined } from "lodash-es";
 import type { NamePath } from "../type";
 import type { InternalFormInstance } from "./interface";
 import { HOOK_MARK } from "./useForm";
-import noop from "../../utils/noop";
 
 export default function useWatch(name: NamePath, form: InternalFormInstance) {
   const [value, setValue] = useState<string>();
-  const valueStr = useMemo(() => JSON.stringify(value), [value]);
-  const valueStrRef = useRef(valueStr);
-
+  // Name paths can be inline arrays. Compare their contents, not their references.
+  const nameKey = JSON.stringify(name);
   const isValidForm = form && form._init;
 
   useEffect(() => {
-    if (!isValidForm) return;
+    if (!isValidForm) {
+      setValue(undefined);
+      return;
+    }
+
+    const path: NamePath = JSON.parse(nameKey);
+    const updateValue = () => {
+      const allFieldsValue = form.getFieldsValue?.(true);
+      // Store a snapshot so nested mutations are detected; React bails out for unchanged strings.
+      setValue(JSON.stringify(get(allFieldsValue, path)));
+    };
 
     const internalHooks = form.getInternalHooks?.(HOOK_MARK);
-    const { registerWatch = noop } = internalHooks || {};
-
-    const cancelRegister = registerWatch(() => {
-      const allFieldsValue = form.getFieldsValue?.(true);
-      const newValue = get(allFieldsValue, name);
-      const nextValueStr = JSON.stringify(newValue);
-
-      // Compare stringify in case it's nest object
-      if (valueStrRef.current !== nextValueStr) {
-        valueStrRef.current = nextValueStr;
-        setValue(nextValueStr);
-      }
-    });
-
-    const allFieldsValue = form.getFieldsValue?.(true);
-    const initialValue = get(allFieldsValue, name);
-    setValue(JSON.stringify(initialValue));
+    const cancelRegister = internalHooks?.registerWatch(updateValue);
+    updateValue();
 
     return cancelRegister;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [form, isValidForm, nameKey]);
 
   return isUndefined(value) ? value : JSON.parse(value);
 }
