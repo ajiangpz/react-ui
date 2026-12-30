@@ -1,3 +1,4 @@
+@use "sass:list";
 @use "sass:map";
 @use "../../_vars.scss" as *;
 
@@ -16,35 +17,52 @@
 
   @return map.get($theme-map, $state);
 }
-@mixin button-attr-color($theme, $attr, $ghost: false) {
-  &:hover,
-  &:focus-visible {
-    #{$attr}: btn-color($theme, hover);
+
+// 主题类只定义一次状态色，各种按钮共用，保留原来主题类的选择器权重。
+$themes: primary, success, warning, danger;
+$theme-classes: ();
+@each $theme in $themes {
+  $class: ".#{$prefix}-button--theme-#{$theme}";
+  $theme-classes: list.append($theme-classes, $class, comma);
+
+  #{$class} {
+    @each $state in default, hover, active, disabled {
+      --#{$prefix}-btn-#{$state}: #{btn-color($theme, $state)};
+    }
   }
-  @if $ghost == true {
+}
+
+// 同一状态的属性共用选择器，避免为背景、边框和文字分别生成整套规则。
+@mixin palette($colors, $state) {
+  @each $attr, $theme in $colors {
+    @if $theme == themed {
+      #{$attr}: var(--#{$prefix}-btn-#{$state});
+    } @else {
+      #{$attr}: btn-color($theme, $state);
+    }
+  }
+}
+
+@mixin button-colors($colors, $ghost: false) {
+  @include palette($colors, default);
+
+  &:is(:hover, :focus-visible) {
+    @include palette($colors, hover);
+  }
+
+  @if $ghost {
     &:active {
-      #{$attr}: btn-color($theme, active);
+      @include palette($colors, active);
     }
   }
 
-  @if $ghost == true {
-    &.#{$prefix}-is-loading {
-      #{$attr}: btn-color($theme, "default");
-    }
-  } @else {
-    &.#{$prefix}-is-loading {
-      #{$attr}: btn-color($theme, "disabled");
+  &.#{$prefix}-is-loading {
+    @if $ghost {
+      @include palette($colors, default);
+    } @else {
+      @include palette($colors, disabled);
     }
   }
-
-  @if $ghost == true {
-    #{$attr}: btn-color("ghost", "disabled");
-    background-color: transparent;
-  } @else {
-    #{$attr}: btn-color($theme, disabled);
-  }
-
-  #{$attr}: btn-color($theme, default);
 }
 
 .#{$prefix}-button {
@@ -81,245 +99,9 @@
     margin-inline-start: $btn-icon-text-margin-left;
   }
 
-  // 主要按钮
-  &--variant-base {
-    color: $btn-text-variant-base-color;
-    @include button-size(
-      $btn-height-default,
-      $btn-font-default,
-      $btn-icon-size-default,
-      $btn-padding-horizontal-default
-    );
-    @include button-attr-color("gray-bg", background-color);
-    @include button-attr-color("gray-bg", border-color);
-    @include button-attr-color("text-gray", color);
-
-    &.#{$prefix}-button--theme-primary {
-      color: $btn-text-variant-base-color;
-      @include button-attr-color("primary", background-color);
-      @include button-attr-color("primary", border-color);
-    }
-
-    &.#{$prefix}-button--theme-success {
-      color: $btn-text-variant-base-color;
-      @include button-attr-color("success", background-color);
-      @include button-attr-color("success", border-color);
-    }
-
-    &.#{$prefix}-button--theme-warning {
-      color: $btn-text-variant-base-color;
-      @include button-attr-color("warning", background-color);
-      @include button-attr-color("warning", border-color);
-    }
-
-    &.#{$prefix}-button--theme-danger {
-      color: $btn-text-variant-base-color;
-      @include button-attr-color("danger", background-color);
-      @include button-attr-color("danger", border-color);
-    }
-
-    &.#{$prefix}-button--ghost {
-      @include button-attr-color("primary", background-color, true);
-      @include button-attr-color("white-ghost", color, true);
-      @include button-attr-color("white-ghost", border-color, true);
-
-      &.#{$prefix}-button--theme-primary {
-        @include button-attr-color("primary", color, true);
-        @include button-attr-color("primary", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-success {
-        @include button-attr-color("success", color, true);
-        @include button-attr-color("success", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-warning {
-        @include button-attr-color("warning", color, true);
-        @include button-attr-color("warning", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-danger {
-        @include button-attr-color("danger", color, true);
-        @include button-attr-color("danger", border-color, true);
-      }
-    }
-
-    &.#{$prefix}-is-loading:not(&.#{$prefix}-button--ghost) {
-      &.#{$prefix}-button--theme-default {
-        color: btn-color(text, default);
-      }
-    }
-  }
-
-  // 次要按钮
-  &--variant-outline {
-    @include button-size(
-      $btn-height-default,
-      $btn-font-default,
-      $btn-icon-size-default,
-      $btn-padding-horizontal-default
-    );
-    @include button-attr-color("text", color);
-
-    @include button-attr-color("white-bg", background-color);
-    @include button-attr-color("border-gray", border-color);
-
-    &.#{$prefix}-button--theme-primary {
-      @include button-attr-color("primary", color);
-      @include button-attr-color("primary", border-color);
-    }
-
-    &.#{$prefix}-button--theme-success {
-      @include button-attr-color("success", color);
-      @include button-attr-color("success", border-color);
-    }
-
-    &.#{$prefix}-button--theme-warning {
-      @include button-attr-color("warning", color);
-      @include button-attr-color("warning", border-color);
-    }
-
-    &.#{$prefix}-button--theme-danger {
-      @include button-attr-color("danger", color);
-      @include button-attr-color("danger", border-color);
-    }
-
-    &.#{$prefix}-button--ghost {
-      @include button-attr-color("none", background-color, true);
-      @include button-attr-color("white-ghost", color, true);
-      @include button-attr-color("white-ghost", border-color, true);
-
-      &.#{$prefix}-button--theme-primary {
-        @include button-attr-color("primary", color, true);
-        @include button-attr-color("primary", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-success {
-        @include button-attr-color("success", color, true);
-        @include button-attr-color("success", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-warning {
-        @include button-attr-color("warning", color, true);
-        @include button-attr-color("warning", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-danger {
-        @include button-attr-color("danger", color, true);
-        @include button-attr-color("danger", border-color, true);
-      }
-    }
-
-    &.#{$prefix}-is-loading:not(&.#{$prefix}-button--ghost) {
-      color: btn-color(text, default);
-
-      &.#{$prefix}-button--theme-primary {
-        color: btn-color(primary, default);
-        background-color: btn-color(text-bg, default);
-      }
-
-      &.#{$prefix}-button--theme-success {
-        color: btn-color(success, default);
-        background-color: btn-color(text-bg, default);
-      }
-
-      &.#{$prefix}-button--theme-warning {
-        color: btn-color(warning, default);
-        background-color: btn-color(text-bg, default);
-      }
-
-      &.#{$prefix}-button--theme-danger {
-        color: btn-color(danger, default);
-        background-color: btn-color(text-bg, default);
-      }
-    }
-  }
-
-  // 虚线按钮
-  &--variant-dashed {
-    @include button-size(
-      $btn-height-default,
-      $btn-font-default,
-      $btn-icon-size-default,
-      $btn-padding-horizontal-default
-    );
-    @include button-attr-color(text, color);
-    @include button-attr-color(white-bg, background-color);
-    @include button-attr-color(border-gray, border-color);
-
-    border-style: dashed;
-
-    &.#{$prefix}-button--theme-primary {
-      @include button-attr-color("primary", color);
-      @include button-attr-color("primary", border-color);
-    }
-
-    &.#{$prefix}-button--theme-success {
-      @include button-attr-color("success", color);
-      @include button-attr-color("success", border-color);
-    }
-
-    &.#{$prefix}-button--theme-warning {
-      @include button-attr-color("warning", color);
-      @include button-attr-color("warning", border-color);
-    }
-
-    &.#{$prefix}-button--theme-danger {
-      @include button-attr-color("danger", color);
-      @include button-attr-color("danger", border-color);
-    }
-
-    &.#{$prefix}-button--ghost {
-      @include button-attr-color("none", background-color, true);
-      @include button-attr-color("white-ghost", color, true);
-      @include button-attr-color("white-ghost", border-color, true);
-
-      &.#{$prefix}-button--theme-primary {
-        @include button-attr-color("primary", color, true);
-        @include button-attr-color("primary", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-success {
-        @include button-attr-color("success", color, true);
-        @include button-attr-color("success", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-warning {
-        @include button-attr-color("warning", color, true);
-        @include button-attr-color("warning", border-color, true);
-      }
-
-      &.#{$prefix}-button--theme-danger {
-        @include button-attr-color("danger", color, true);
-        @include button-attr-color("danger", border-color, true);
-      }
-    }
-    &.#{$prefix}-is-loading:not(&.#{$prefix}-button--ghost) {
-      color: btn-color(text, default);
-
-      &.#{$prefix}-button--theme-primary {
-        color: btn-color(primary, default);
-        background-color: btn-color(text-bg, default);
-      }
-
-      &.#{$prefix}-button--theme-success {
-        color: btn-color(success, default);
-        background-color: btn-color(text-bg, default);
-      }
-
-      &.#{$prefix}-button--theme-warning {
-        color: btn-color(warning, default);
-        background-color: btn-color(text-bg, default);
-      }
-
-      &.#{$prefix}-button--theme-danger {
-        color: btn-color(danger, default);
-        background-color: btn-color(text-bg, default);
-      }
-    }
-  }
-
-  // 文字按钮
+  &--variant-base,
+  &--variant-outline,
+  &--variant-dashed,
   &--variant-text {
     @include button-size(
       $btn-height-default,
@@ -327,65 +109,77 @@
       $btn-icon-size-default,
       $btn-padding-horizontal-default
     );
-    @include button-attr-color("text-gray", color);
-    @include button-attr-color("text-bg", background-color);
-    @include button-attr-color("text-bg", border-color);
+  }
 
-    &.#{$prefix}-button--theme-primary {
-      @include button-attr-color("primary", color);
+  &--variant-base {
+    @include button-colors((background-color: gray-bg, border-color: gray-bg, color: text-gray));
+
+    &:is(#{$theme-classes}) {
+      color: $btn-text-variant-base-color;
+      @include button-colors((background-color: themed, border-color: themed));
     }
 
-    &.#{$prefix}-button--theme-success {
-      @include button-attr-color("success", color);
+    &.#{$prefix}-is-loading:not(&.#{$prefix}-button--ghost).#{$prefix}-button--theme-default {
+      color: btn-color(text, default);
     }
+  }
 
-    &.#{$prefix}-button--theme-warning {
-      @include button-attr-color("warning", color);
+  &--variant-dashed {
+    border-style: dashed;
+  }
+
+  &--variant-outline,
+  &--variant-dashed {
+    @include button-colors((color: text, background-color: white-bg, border-color: border-gray));
+
+    &:is(#{$theme-classes}) {
+      @include button-colors((color: themed, border-color: themed));
     }
+  }
 
-    &.#{$prefix}-button--theme-danger {
-      @include button-attr-color("danger", color);
+  &--variant-text {
+    @include button-colors((color: text-gray, background-color: text-bg, border-color: text-bg));
+
+    &:is(#{$theme-classes}) {
+      @include button-colors((color: themed));
     }
 
     &.#{$prefix}-button--ghost {
       background: none;
+      @include button-colors((color: white-ghost), true);
 
-      @include button-attr-color("white-ghost", color, true);
-
-      &.#{$prefix}-button--theme-primary {
-        @include button-attr-color("primary", color, true);
-      }
-
-      &.#{$prefix}-button--theme-success {
-        @include button-attr-color("success", color, true);
-      }
-
-      &.#{$prefix}-button--theme-warning {
-        @include button-attr-color("warning", color, true);
-      }
-
-      &.#{$prefix}-button--theme-danger {
-        @include button-attr-color("danger", color, true);
+      &:is(#{$theme-classes}) {
+        @include button-colors((color: themed), true);
       }
     }
+  }
 
-    &.#{$prefix}-is-loading:not(&.#{$prefix}-button--ghost) {
+  // 幽灵按钮仅在交互时显示背景，加载时保留当前主题色。
+  @each $variant in base, outline, dashed {
+    &--variant-#{$variant}.#{$prefix}-button--ghost {
+      $bg: none;
+      @if $variant == base {
+        $bg: primary;
+      }
+      @include button-colors((background-color: $bg, color: white-ghost, border-color: white-ghost), true);
+      background-color: transparent;
+
+      &:is(#{$theme-classes}) {
+        background-color: transparent;
+        @include button-colors((color: themed, border-color: themed), true);
+      }
+    }
+  }
+
+  @each $variant in outline, dashed, text {
+    &--variant-#{$variant}.#{$prefix}-is-loading:not(&--variant-#{$variant}.#{$prefix}-button--ghost) {
       color: btn-color(text, default);
 
-      &.#{$prefix}-button--theme-primary {
-        color: btn-color(primary, default);
-      }
-
-      &.#{$prefix}-button--theme-success {
-        color: btn-color(success, default);
-      }
-
-      &.#{$prefix}-button--theme-warning {
-        color: btn-color(warning, default);
-      }
-
-      &.#{$prefix}-button--theme-danger {
-        color: btn-color(danger, default);
+      &:is(#{$theme-classes}) {
+        color: var(--#{$prefix}-btn-default);
+        @if $variant != text {
+          background-color: btn-color(text-bg, default);
+        }
       }
     }
   }
@@ -463,7 +257,7 @@
 }
 
 .#{$prefix}-button--ghost {
-  --ripple-color: @gray-color-10; // 幽灵按钮相当于按钮深色模式，因此固定为深色模�?token
+  --ripple-color: @gray-color-10; // 幽灵按钮使用固定的深色模式色值
 }
 
 .#{$prefix}-button:not(.#{$prefix}-is-disabled):not(.#{$prefix}-button--ghost) {

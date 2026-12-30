@@ -598,9 +598,15 @@ export interface SelectStatics {
   OptionGroup: typeof OptionGroup;
 }
 
-export const Select = SelectBaseComponent as unknown as React.FunctionComponent<
-  SelectProps & React.RefAttributes<HTMLDivElement>
-> & SelectStatics;
+// forwardRef 返回的组件已固定默认选项类型，公开调用签名需要为每次 JSX 调用单独推断 T。
+export interface SelectComponent extends SelectStatics {
+  <T extends SelectOption = SelectOption>(
+    props: SelectProps<T> & React.RefAttributes<HTMLDivElement>
+  ): React.ReactElement | null;
+  displayName?: string;
+}
+
+export const Select = SelectBaseComponent as unknown as SelectComponent;
 Select.Option = Option;
 Select.OptionGroup = OptionGroup;
 
