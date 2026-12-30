@@ -108,6 +108,7 @@ console.log("Checking consumer types with Node module resolution");
 run(["exec", "tsc", "--project", "tsconfig.node.json"], consumer);
 console.log("Building consumer production bundle");
 run(["exec", "vite", "build"], consumer);
+run(["exec", "node", "login-size.mjs"], consumer);
 
 const dist = join(consumer, "dist");
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
