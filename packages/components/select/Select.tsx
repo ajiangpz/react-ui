@@ -53,7 +53,7 @@ export interface SelectProps<T extends SelectOption = SelectOption>
 
 type OptionsType = TdOptionProps[];
 
-const Select = forwardRefWithStatics(
+const SelectBaseComponent = forwardRefWithStatics(
   <T extends SelectOption = SelectOption>(
     originalProps: SelectProps<T>,
     ref: React.Ref<HTMLDivElement>,
@@ -592,6 +592,17 @@ const Select = forwardRefWithStatics(
   },
   { Option, OptionGroup }
 );
+
+export interface SelectStatics {
+  Option: typeof Option;
+  OptionGroup: typeof OptionGroup;
+}
+
+export const Select = SelectBaseComponent as unknown as React.FunctionComponent<
+  SelectProps & React.RefAttributes<HTMLDivElement>
+> & SelectStatics;
+Select.Option = Option;
+Select.OptionGroup = OptionGroup;
 
 Select.displayName = "Select";
 
