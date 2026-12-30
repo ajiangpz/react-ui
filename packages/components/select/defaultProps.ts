@@ -1,6 +1,6 @@
 import { TdSelectProps, TdOptionProps, TdOptionGroupProps } from "./type";
 
-export const selectDefaultProps: TdSelectProps = {
+export const selectDefaultProps: Omit<TdSelectProps, "options"> = {
   autoWidth: false,
   autofocus: false,
   borderless: false,
