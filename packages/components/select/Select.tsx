@@ -38,7 +38,13 @@ import composeRefs from "../utils/composeRefs";
 import { parseContentTNode } from "../utils/parentTNode";
 import useDefaultProps from "../hooks/useDefaultProps";
 
-export interface SelectProps<T extends SelectOption = SelectOption> extends TdSelectProps<T>, StyledProps {
+interface TdSelectWithInferredOptions<T extends SelectOption> extends Omit<TdSelectProps<T>, "options"> {
+  options?: Array<T>;
+}
+
+export interface SelectProps<T extends SelectOption = SelectOption>
+  extends TdSelectWithInferredOptions<T>,
+    StyledProps {
   // 子节点
   children?: React.ReactNode;
   onMouseEnter?: (event: React.MouseEvent<HTMLDivElement, MouseEvent>) => void;
@@ -48,8 +54,14 @@ export interface SelectProps<T extends SelectOption = SelectOption> extends TdSe
 type OptionsType = TdOptionProps[];
 
 const Select = forwardRefWithStatics(
-  (originalProps: SelectProps, ref: React.Ref<HTMLDivElement>) => {
-    const props = useDefaultProps<SelectProps>(originalProps, selectDefaultProps);
+  <T extends SelectOption = SelectOption>(
+    originalProps: SelectProps<T>,
+    ref: React.Ref<HTMLDivElement>,
+  ) => {
+    const props = useDefaultProps<SelectProps<T>>(
+      originalProps,
+      selectDefaultProps as Omit<SelectProps<T>, "options">,
+    );
     const {
       readonly,
       borderless,
@@ -185,7 +197,7 @@ const Select = forwardRefWithStatics(
             data: {
               label: item,
               value: value[index]
-            },
+            } as T,
             e
           });
         }
@@ -267,8 +279,8 @@ const Select = forwardRefWithStatics(
       onChange?.(value, {
         e: context.e,
         trigger: context.trigger,
-        selectedOptions: currentSelectedOptions,
-        option: currentOption
+        selectedOptions: currentSelectedOptions as T[],
+        option: currentOption as T
       });
 
       if (multiple && context?.trigger === "uncheck" && isFunction(onRemove)) {
@@ -276,7 +288,7 @@ const Select = forwardRefWithStatics(
         const option = (options as OptionsType).find((option) => option.value === value);
         onRemove({
           value,
-          data: option,
+          data: option as T,
           e: context.e
         });
       }
@@ -294,7 +306,7 @@ const Select = forwardRefWithStatics(
       }
 
       const filterLabels = [];
-      const filterMethods = (option: SelectOption) => {
+      const filterMethods = (option: T) => {
         if (filter && isFunction(filter)) {
           return filter(value, option);
         }
@@ -307,21 +319,21 @@ const Select = forwardRefWithStatics(
           filteredOptions.push({
             ...option,
             children: option.children?.filter((child) => {
-              if (filterMethods(child)) {
+              if (filterMethods(child as T)) {
                 filterLabels.push(child.label);
                 return true;
               }
               return false;
             })
           });
-        } else if (filterMethods(option)) {
+        } else if (filterMethods(option as T)) {
           filterLabels.push(option.label);
-          filteredOptions.push(option);
+          filteredOptions.push(option as T);
         }
       });
       const isSameLabelOptionExist = filterLabels.includes(value);
       if (creatable && !isSameLabelOptionExist) {
-        filteredOptions = filteredOptions.concat([{ label: value, value }]);
+        filteredOptions = filteredOptions.concat([{ label: value, value } as unknown as T]);
       }
       setCurrentOptions(filteredOptions);
     };
@@ -447,7 +459,7 @@ const Select = forwardRefWithStatics(
 
                   onRemove?.({
                     value: value[key],
-                    data: { label: v, value: value[key] },
+                    data: { label: v, value: value[key] } as unknown as T,
                     e: e as unknown as React.MouseEvent<HTMLDivElement, MouseEvent>
                   });
                 }}
