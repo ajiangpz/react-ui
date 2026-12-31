@@ -1,6 +1,6 @@
 {
   "name": "@tendaui/theme-generator",
-  "version": "1.3.11",
+  "version": "1.3.12",
   "description": "TendaUI 主题配置生成器",
   "repository": {
     "type": "git",
