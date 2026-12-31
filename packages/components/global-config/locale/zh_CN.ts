@@ -1,6 +1,3 @@
-// 文件有效，为国际化做准备
-import "dayjs/locale/zh-cn";
-
 export default {
   autoComplete: {
     empty: "暂无数据"

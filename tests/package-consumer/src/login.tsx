@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Button, Input, Select, type SelectProps } from "@tendaui/react";
+import { Button, Input, SingleSelect as Select, type SelectProps } from "@tendaui/react";
 import "@tendaui/react/es/style/index.css";
 
 interface LanguageOption {

@@ -9,6 +9,8 @@
 
 @use '../../mixins/_scrollbar.scss' as *;
 
+$include-checkbox: true !default;
+
 // select
 .#{$prefix}-select__wrap {
   width: 100%;
@@ -20,7 +22,7 @@
     @include scrollbar(8px, 2px);
 
     margin: $select-dropdown-margin;
-    padding: 0; // 展开动画 如果有padding会直接生�?需要移动到内部
+    padding: 0; // 展开动画期间保持外层无内边距，间距由内部元素提供
     max-height: $select-dropdown-max-height;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -185,23 +187,27 @@
   &:not(.#{$prefix}-is-disabled):not(.#{$prefix}-is-selected):hover {
     background-color: $select-option-bg-color-hover;
 
+    @if $include-checkbox {
+      .#{$prefix}-checkbox__label {
+        color: $select-option-checkbox-label-color-hover;
+      }
+
+      .#{$prefix}-checkbox__input {
+        border-color: $select-option-checkbox-input-color-hover;
+      }
+    }
+  }
+
+  @if $include-checkbox {
     .#{$prefix}-checkbox__label {
-      color: $select-option-checkbox-label-color-hover;
+      color: $select-option-color;
+      flex: 1;
+      @include text-ellipsis;
     }
 
-    .#{$prefix}-checkbox__input {
-      border-color: $select-option-checkbox-input-color-hover;
+    .#{$prefix}-checkbox {
+      width: 100%;
     }
-  }
-
-  .#{$prefix}-checkbox__label {
-    color: $select-option-color;
-    flex: 1;
-    @include text-ellipsis;
-  }
-
-  .#{$prefix}-checkbox {
-    width: 100%;
   }
 
   --ripple-color: $bg-color-container-active;
@@ -237,8 +243,10 @@
   background-color: $select-selected-bg-color;
   transition: all $anim-duration-base linear;
 
-  .#{$prefix}-checkbox__label {
-    color: $select-selected-color;
+  @if $include-checkbox {
+    .#{$prefix}-checkbox__label {
+      color: $select-selected-color;
+    }
   }
 
   &:hover {
@@ -246,18 +254,22 @@
   }
 }
 
-/** 规范 CSS 类名�?--hover */
+/** 悬停状态 */
 .#{$prefix}-select-option.#{$prefix}-select-option__hover,
 .#{$prefix}-select-option.#{$prefix}-select-option--hover {
   &:not(.#{$prefix}-is-disabled),
   &:not(.#{$prefix}-is-selected) {
     background-color: $select-option-bg-color-hover;
-    .#{$prefix}-checkbox__input {
-      border-color: $select-option-checkbox-input-color-hover;
+    @if $include-checkbox {
+      .#{$prefix}-checkbox__input {
+        border-color: $select-option-checkbox-input-color-hover;
+      }
     }
   }
-  .#{$prefix}-checkbox__label {
-    color: $select-option-checkbox-label-color-hover;
+  @if $include-checkbox {
+    .#{$prefix}-checkbox__label {
+      color: $select-option-checkbox-label-color-hover;
+    }
   }
 }
 
@@ -285,7 +297,9 @@
 .#{$prefix}-is-selected.#{$prefix}-select-option__hover {
   background-color: $brand-color-light-hover;
 
-  .#{$prefix}-checkbox__label {
-    color: $select-selected-color;
+  @if $include-checkbox {
+    .#{$prefix}-checkbox__label {
+      color: $select-selected-color;
+    }
   }
 }
