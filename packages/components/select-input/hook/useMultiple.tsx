@@ -40,7 +40,7 @@ export default function useMultiple(props: SelectInputProps) {
     }
     return value.map((item: SelectInputValue) => (isObject(item) ? item[iKeys.label] : item));
   };
-  const tags = getTags();
+  const tags = props.multiple ? getTags() : [];
   const tPlaceholder = !tags || !tags.length ? props.placeholder : "";
 
   const onTagInputChange = (val: TagInputValue, context: SelectInputChangeContext) => {

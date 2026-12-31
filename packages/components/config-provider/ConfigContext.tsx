@@ -1,8 +1,10 @@
 import { createContext } from "react";
 import { GlobalConfigProvider } from "./type";
 import Icon from "@tendaui/icons";
+import zhCN from "../global-config/locale/zh_CN";
+
 export const defaultClassPrefix = "t";
-import defaultLocale from "../locale/zh_CN";
+const defaultLocale = zhCN as unknown as GlobalConfigProvider;
 
 export const defaultGlobalConfig: GlobalConfigProvider = {
   classPrefix: defaultClassPrefix,

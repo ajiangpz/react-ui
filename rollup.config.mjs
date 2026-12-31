@@ -16,6 +16,8 @@ import fg from "fast-glob";
 import url from "@rollup/plugin-url";
 const inputList = [
   "packages/components/**/index.ts",
+  // 默认配置不再导入日期语言包，保留显式选择中文时的独立入口。
+  "packages/components/locale/zh_CN.ts",
   "packages/components/**/*.jsx",
   "packages/components/**/*.tsx",
   "!packages/components/**/*.stories.tsx",
@@ -61,7 +63,11 @@ const baseConfig = {
       tsconfig: resolve(__dirname, "./tsconfig.build.json")
     }),
     babel({
+      // ES 模块按原生支持模块的浏览器转译，避免重复展开解构、箭头函数等语法。
+      targets: { esmodules: true },
       babelHelpers: "runtime",
+      // 声明包内实际运行库版本，让 Babel 复用 objectSpread2 等辅助函数。
+      plugins: [["@babel/plugin-transform-runtime", { version: pkg.dependencies["@babel/runtime"] }]],
       extensions: [...DEFAULT_EXTENSIONS, ".ts", ".tsx"],
       exclude: "node_modules/**"
     }),

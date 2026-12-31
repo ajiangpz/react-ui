@@ -18,6 +18,7 @@ export * from "./layout";
 export * from "./tag";
 export * from "./tag-input";
 export * from "./select";
+export * from "./single-select";
 export * from "./select-input";
 export * from "./list";
 // export * from './tabs';
