@@ -9,9 +9,7 @@ import { StyledProps } from "../common";
 import { SelectValue, TdOptionProps, TdSelectProps, SelectKeysType, SelectOption } from "./type";
 
 export interface SelectOptionProps
-  extends StyledProps,
-    TdOptionProps,
-    Pick<TdSelectProps, "size" | "multiple" | "max"> {
+  extends StyledProps, TdOptionProps, Pick<TdSelectProps, "size" | "multiple" | "max"> {
   selectedValue?: SelectValue;
   children?: React.ReactNode;
   onSelect?: (
@@ -56,7 +54,6 @@ const Option: React.FC<SelectOptionProps> = (props) => {
   let selected: boolean;
   let indeterminate: boolean;
   const label = propLabel || value;
-  const disabled = propDisabled || (multiple && Array.isArray(selectedValue) && max && selectedValue.length >= max);
 
   const titleContent = useMemo(() => {
     // 外部设置 props，说明希望受控
@@ -103,11 +100,18 @@ const Option: React.FC<SelectOptionProps> = (props) => {
     }
   }
 
+  // At capacity, existing selections must remain removable.
+  const disabled = !!(
+    propDisabled ||
+    (!checkAll && !selected && multiple && Array.isArray(selectedValue) && max && selectedValue.length >= max)
+  );
+
   const handleSelect = (event: React.MouseEvent<HTMLLIElement>) => {
     if (!disabled && !checkAll) {
-      if (value) onSelect?.(value, { label: String(label), selected, event, restData });
+      if (value !== undefined && value !== null && value !== "")
+        onSelect?.(value, { label: String(label), selected, event, restData });
     }
-    if (checkAll) {
+    if (checkAll && !disabled) {
       props.onCheckAllChange?.(selected, event);
     }
   };
@@ -122,16 +126,20 @@ const Option: React.FC<SelectOptionProps> = (props) => {
             [`${classPrefix}-is-checked`]: selected
           })}
           title={titleContent}
+          onClick={(event) => {
+            // Label activation forwards a second click to the input. Only that
+            // click should reach the option, including keyboard activation.
+            if (!(event.target instanceof HTMLInputElement)) event.stopPropagation();
+          }}
         >
           <input
             type="checkbox"
             className={classNames(`${classPrefix}-checkbox__former`)}
             value=""
-            disabled={disabled && !selected}
-            onClick={(e) => {
-              e.stopPropagation();
-              e.nativeEvent.stopImmediatePropagation();
-            }}
+            checked={!!selected}
+            aria-checked={indeterminate ? "mixed" : !!selected}
+            disabled={disabled}
+            readOnly
           />
           <span className={classNames(`${classPrefix}-checkbox__input`)}></span>
           <span className={classNames(`${classPrefix}-checkbox__label`)}>{children || content || label}</span>
